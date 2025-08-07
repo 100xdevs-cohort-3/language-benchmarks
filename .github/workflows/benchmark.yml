@@ -1,0 +1,112 @@
+name: Performance Benchmark
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  benchmark:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    
+    runs-on: ${{ matrix.os }}
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+    
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v1
+      with:
+        bun-version: latest
+    
+    - name: Setup Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.21'
+    
+    - name: Setup Rust
+      uses: dtolnay/rust-toolchain@stable
+    
+    - name: Display system info
+      run: |
+        echo "🖥️  System Information"
+        echo "===================="
+        echo "OS: ${{ matrix.os }}"
+        if [ "$RUNNER_OS" != "Windows" ]; then
+          echo "CPU: $(nproc) cores"
+          echo "Memory: $(free -h | grep Mem | awk '{print $2}') total"
+        fi
+        echo "Node: $(node --version)"
+        echo "Bun: $(bun --version)"
+        echo "Go: $(go version)"
+        echo "Rust: $(rustc --version)"
+        echo ""
+      shell: bash
+    
+    - name: Run JavaScript (Node.js) Benchmark
+      run: |
+        echo "🟨 Node.js Benchmark"
+        echo "==================="
+        node src/sum_node.js
+        echo ""
+    
+    - name: Run JavaScript (Bun) Benchmark  
+      run: |
+        echo "🟡 Bun Benchmark"
+        echo "==============="
+        bun src/sum_bun.js
+        echo ""
+    
+    - name: Run Go Single-threaded Benchmark
+      run: |
+        echo "🔵 Go Single-threaded Benchmark"
+        echo "==============================="
+        go run src/sum_single.go
+        echo ""
+    
+    - name: Run Go Multi-threaded Benchmark
+      run: |
+        echo "🔵 Go Multi-threaded Benchmark"
+        echo "=============================="
+        go run src/sum_multi.go
+        echo ""
+    
+    - name: Build Rust (Release Mode)
+      run: |
+        cd src
+        cargo build --release
+    
+    - name: Run Rust Single-threaded Benchmark
+      run: |
+        echo "🦀 Rust Single-threaded Benchmark"
+        echo "================================="
+        cd src
+        cargo run --release --bin sum_single
+        echo ""
+    
+    - name: Run Rust Multi-threaded Benchmark
+      run: |
+        echo "🦀 Rust Multi-threaded Benchmark"
+        echo "==============================="
+        cd src
+        cargo run --release --bin sum_multi
+        echo ""
+    
+    - name: Summary
+      run: |
+        echo "✅ All benchmarks completed successfully!"
+        echo "Expected result: 5,000,000,050,000,000"
+        echo ""
+        echo "Check the logs above for performance comparisons across:"
+        echo "- JavaScript (Node.js & Bun)"
+        echo "- Go (Single & Multi-threaded)" 
+        echo "- Rust (Single & Multi-threaded)"
